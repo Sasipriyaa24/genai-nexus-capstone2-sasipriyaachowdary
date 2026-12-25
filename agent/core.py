@@ -12,6 +12,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import re
 import sys
 import time
 from dataclasses import dataclass, field
@@ -37,7 +38,7 @@ from agent.tracing import TraceLogger
 REPO_ROOT = Path(__file__).resolve().parents[1]
 load_dotenv(REPO_ROOT / ".env")
 
-DEFAULT_MODEL = "gemini-2.5-flash"
+DEFAULT_MODEL = "gemini-3.5-flash-lite"
 
 # Explicit allow-list of env vars passed to the MCP server subprocess.
 # MCP's stdio client strips most env vars by default, so forwarding VELDRA_*
@@ -151,12 +152,24 @@ def _get_genai_client() -> genai.Client:
     return genai.Client(api_key=api_key)
 
 
+def _extract_retry_delay_seconds(exc: Exception) -> float | None:
+    """Parse Gemini 429 retryDelay hints (e.g. 'retry in 53.8s' or 'retryDelay': '53s')."""
+    text = str(exc)
+    match = re.search(r"retry in\s+([0-9]+(?:\.[0-9]+)?)s", text, re.I)
+    if match:
+        return float(match.group(1))
+    match = re.search(r"retryDelay['\"]?\s*[:=]\s*['\"]?([0-9]+(?:\.[0-9]+)?)s", text, re.I)
+    if match:
+        return float(match.group(1))
+    return None
+
+
 def _generate_with_retry(
     client: genai.Client,
     model: str,
     contents: list[types.Content],
     config: types.GenerateContentConfig,
-    max_attempts: int = 3,
+    max_attempts: int = 6,
 ) -> Any:
     last_exc: Exception | None = None
     for attempt in range(1, max_attempts + 1):
@@ -170,7 +183,13 @@ def _generate_with_retry(
             last_exc = exc
             if attempt == max_attempts:
                 raise
-            time.sleep(1.5 * attempt)
+            err_text = str(exc)
+            if "429" in err_text or "RESOURCE_EXHAUSTED" in err_text:
+                suggested = _extract_retry_delay_seconds(exc)
+                wait_s = min(90.0, (suggested + 2.0) if suggested is not None else min(65.0, 15.0 * attempt))
+            else:
+                wait_s = 1.5 * attempt
+            time.sleep(wait_s)
     raise last_exc  # pragma: no cover
 
 
