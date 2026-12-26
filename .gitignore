@@ -8,8 +8,8 @@ venv/
 # Provided data pack (do not commit)
 data/
 
-# Runtime traces (keep only sample traces under eval/)
-traces/
+# Runtime traces (keep only sample traces under eval/traces/)
+/traces/
 
 # Python artifacts
 __pycache__/
