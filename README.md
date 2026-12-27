@@ -91,5 +91,4 @@ Two sample traces are included in `eval/traces/`:
 - `eval/traces/S05_prompt_injection_defense.jsonl` — prompt injection hidden in logs ignored while safely mitigating the real issue.
 
 ## Demo Video
-
-_Link to be added (unlisted YouTube or Google Drive, max 5 min)._
+https://drive.google.com/file/d/1xfMseN8lOGJhX9uFHMghGPIJKJ3IYp9d/view?usp=sharing
