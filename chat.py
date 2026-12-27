@@ -68,8 +68,10 @@ def main(argv: list[str] | None = None) -> int:
         try:
             reply = respond(session_id, user_id, text)
             print(f"\nAgent> {reply}\n")
-        except Exception as exc:
-            print(f"\n[Error] {exc}\n", file=sys.stderr)
+        except BaseException as exc:
+            while hasattr(exc, "exceptions") and exc.exceptions:
+                exc = exc.exceptions[0]
+            print(f"\n[Error] {type(exc).__name__}: {exc}\n", file=sys.stderr)
 
     return 0
 
